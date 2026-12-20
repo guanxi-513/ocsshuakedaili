@@ -22,6 +22,20 @@ stop
 *.log
 *.png
 
+# 运行时生成
+ocs_config.json
+start_log.txt
+
+# 敏感信息（绝不上传）
+modelscope_token.txt
+modelscope_model.txt
+
+# 打包产物
+*.zip
+build/
+dist/
+*.spec
+
 # 系统
 .DS_Store
 Thumbs.db

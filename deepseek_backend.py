@@ -8,8 +8,14 @@ import threading
 import queue
 import time
 
-EDGE_PROFILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'edge_profile')
+_BASE_DIR = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
+EDGE_PROFILE = os.path.join(_BASE_DIR, 'edge_profile')
+
 EDGE_BINARY = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+if not os.path.exists(EDGE_BINARY):
+    _alt = r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+    if os.path.exists(_alt):
+        EDGE_BINARY = _alt
 
 _REQUEST_QUEUE = queue.Queue()
 _RESPONSE_QUEUE = queue.Queue()

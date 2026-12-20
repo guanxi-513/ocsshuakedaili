@@ -135,8 +135,9 @@ echo.
 echo     1 - DeepSeek Web (needs account, free)
 echo     2 - Ollama Local (needs local setup)
 echo     3 - Doubao Web (needs login, free)
+echo     4 - ModelScope API (free token, no browser)
 echo.
-set /p BACKEND="Enter number (1/2/3): "
+set /p BACKEND="Enter number (1/2/3/4): "
 echo [INPUT] BACKEND = "!BACKEND!" >>"%LOG_FILE%"
 
 REM ---- Ask port (multi-instance support) ----
@@ -151,12 +152,51 @@ echo [INPUT] PORT = "!PORT!" >>"%LOG_FILE%"
 if "%BACKEND%"=="1" goto :BACKEND_DEEPSEEK
 if "%BACKEND%"=="2" goto :BACKEND_OLLAMA
 if "%BACKEND%"=="3" goto :BACKEND_DOUBAO
+if "%BACKEND%"=="4" goto :BACKEND_MODELSCOPE
 
 echo [X] Invalid input: "!BACKEND!" >>"%LOG_FILE%"
 echo.
-echo [X] Invalid input, please enter 1, 2 or 3
+echo [X] Invalid input, please enter 1, 2, 3 or 4
 pause
 exit /b 1
+
+REM ====== ModelScope ======
+:BACKEND_MODELSCOPE
+echo [STEP 4] ModelScope >>"%LOG_FILE%"
+echo.
+echo     [OK] Selected ModelScope API backend
+echo.
+echo [4/4] Checking token...
+"!PYTHON!" "%~dp0_check_modelscope.py" >"%TEMP%\ocs_ms_token.txt" 2>nul
+set /p MS_STATE=<"%TEMP%\ocs_ms_token.txt"
+echo [TOKEN] ModelScope: "!MS_STATE!" >>"%LOG_FILE%"
+if "!MS_STATE!"=="ok" goto :MS_START
+
+echo     [X] ModelScope token not configured
+echo.
+echo     Get free token: https://modelscope.cn/my/myaccesstoken
+echo     (Login modelscope.cn, create access token, copy ms-... here)
+echo.
+set /p MS_TOKEN="Paste your token: "
+echo [INPUT] MS_TOKEN = "!MS_TOKEN!" >>"%LOG_FILE%"
+if "!MS_TOKEN!"=="" goto :MS_START
+"!PYTHON!" "%~dp0_check_modelscope.py" "!MS_TOKEN!" >"%TEMP%\ocs_ms_token.txt" 2>nul
+set /p MS_STATE=<"%TEMP%\ocs_ms_token.txt"
+echo [TOKEN] After save: "!MS_STATE!" >>"%LOG_FILE%"
+if "!MS_STATE!"=="ok" goto :MS_START
+echo     [X] Token invalid, but service will still start (check modelscope_token.txt later)
+
+:MS_START
+echo.
+echo ============================================
+echo  Starting ModelScope API backend...
+echo ============================================
+echo [START] app.py (ModelScope) >>"%LOG_FILE%"
+echo.
+"!PYTHON!" "%~dp0app.py" --mode modelscope --port !PORT!
+echo [EXIT] app.py exited >>"%LOG_FILE%"
+pause
+exit /b 0
 
 REM ====== DeepSeek ======
 :BACKEND_DEEPSEEK

@@ -24,10 +24,6 @@ class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     """支持并发处理请求的 HTTP 服务器"""
     pass
 
-# 日志文件路径
-LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.log")
-
-
 def log(msg: str):
     """同时输出到控制台和日志文件"""
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -43,7 +39,17 @@ import sys
 import requests
 import subprocess
 PYTHON_EXE = sys.executable
-BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def get_base_dir():
+    """程序基础目录：打包成 exe 后为 exe 所在目录，否则为脚本所在目录"""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+BACKEND_DIR = get_base_dir()
+LOG_FILE = os.path.join(BACKEND_DIR, "server.log")
 
 # 导入 DeepSeek 后端模块（仅在 DeepSeek 模式下导入）
 # 所有问题都在同一个 DeepSeek 聊天窗口发送，不会每次开新对话
@@ -65,7 +71,7 @@ if "--mode" in sys.argv:
     idx = sys.argv.index("--mode")
     if idx + 1 < len(sys.argv):
         mode = sys.argv[idx + 1].lower()
-        if mode in ("ollama", "deepseek", "doubao"):
+        if mode in ("ollama", "deepseek", "doubao", "modelscope"):
             BACKEND_MODE = mode
 
 if "--port" in sys.argv:
@@ -81,6 +87,8 @@ if BACKEND_MODE == "deepseek":
     import deepseek_backend as ds_backend
 elif BACKEND_MODE == "doubao":
     import doubao_backend as db_backend
+elif BACKEND_MODE == "modelscope":
+    import modelscope_backend as ms_backend
 
 
 def call_ollama(prompt: str, system_prompt: str = "") -> str:
@@ -195,6 +203,11 @@ def call_deepseek(prompt: str) -> str:
 def call_doubao(prompt: str) -> str:
     """直接调用 doubao_backend 模块（全局会话复用）"""
     return db_backend.ask(prompt)
+
+
+def call_modelscope(prompt: str) -> str:
+    """调用魔搭社区 API-Inference（免费模型 API）"""
+    return ms_backend.ask(prompt)
 
 
 # ============================================================
@@ -402,11 +415,11 @@ class AnswerHandler(BaseHTTPRequestHandler):
         if parsed.path == "/set_mode" or parsed.path == "/set_mode/":
             global BACKEND_MODE
             mode = params.get("mode", [""])[0].strip().lower()
-            if mode in ("ollama", "deepseek", "doubao"):
+            if mode in ("ollama", "deepseek", "doubao", "modelscope"):
                 BACKEND_MODE = mode
                 self._send_json({"code": 1, "message": f"已切换到后端模式: {BACKEND_MODE}"})
             else:
-                self._send_json({"code": 0, "message": "请指定 mode 参数: ollama、deepseek 或 doubao"})
+                self._send_json({"code": 0, "message": "请指定 mode 参数: ollama、deepseek、doubao 或 modelscope"})
             return
 
         # 处理 /status 路径（查看当前状态）
@@ -414,7 +427,8 @@ class AnswerHandler(BaseHTTPRequestHandler):
             self._send_json({
                 "code": 1,
                 "backend_mode": BACKEND_MODE,
-                "current_model": CURRENT_MODEL if BACKEND_MODE == "ollama" else None,
+                "current_model": (CURRENT_MODEL if BACKEND_MODE == "ollama"
+                                  else (ms_backend.get_model() if BACKEND_MODE == "modelscope" else None)),
             })
             return
 
@@ -494,6 +508,8 @@ div:nth-child(odd) {{ background:#252526; }}
                 ai_answer = call_deepseek(prompt)
             elif BACKEND_MODE == "doubao":
                 ai_answer = call_doubao(prompt)
+            elif BACKEND_MODE == "modelscope":
+                ai_answer = call_modelscope(prompt)
             else:
                 ai_answer = call_ollama(prompt, system_prompt)
             log(f"\n========== AI 原始回答 ==========")
